@@ -5,15 +5,15 @@ official `claude-desktop-buddy` firmware.
 
 ## What problem it solves
 
-Anthropic's `claude-desktop-buddy` is designed for the Claude **Desktop** app:
-the Desktop integration sets a permission hook and forwards tool-call prompts
-to the stick over BLE. The same hook path does not wire up cleanly from the
-**Claude Code CLI** today, so CLI users with the hardware can't use it.
+Anthropic's official [claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) BLE protocol is exposed by the Claude **Desktop app** only — there's no hook into the Claude Code CLI. If you own the hardware but live in the terminal, the stick can't see your sessions.
 
-This bridge fills that gap. A Python `PreToolUse` hook talks to a long-running
-bridge process over a UNIX socket; the bridge speaks the buddy BLE protocol to
-the stick. Press M5 to allow once, side button to deny — the decision is
-surfaced back to Claude Code via `permissionDecision` / `permissionDecisionReason`.
+This bridge fills that gap: a `PreToolUse` hook talks to a long-running bridge daemon over a UNIX socket, and the bridge speaks the official buddy BLE protocol to the stick. Tool calls in Claude Code CLI light up the stick; you approve (M5 button) or deny (side button) with a physical press. The decision is returned to Claude Code via `permissionDecision` / `permissionDecisionReason`.
+
+## Demo
+
+![demo](./docs/demo.gif)
+
+*(Claude Code CLI requests a Bash tool call → stick lights up → physical button press approves → command executes.)*
 
 ## Hardware requirements
 
