@@ -11,9 +11,15 @@ This bridge fills that gap: a `PreToolUse` hook talks to a long-running bridge d
 
 ## Demo
 
-![demo](./docs/demo.gif)
+<p align="center">
+  <img src="docs/attention.jpg" width="280" alt="Stick prompting approval for a Bash tool call">
+  &nbsp;&nbsp;
+  <img src="docs/stats.jpg" width="280" alt="Real usage stats - approved 13, denied 3">
+</p>
 
-*(Claude Code CLI requests a Bash tool call → stick lights up → physical button press approves → command executes.)*
+*Claude Code CLI requests a Bash tool call → stick lights up → press M5 to allow or side button to deny. The decision flows back to the CLI via `permissionDecision`.*
+
+> 📹 [Demo video](docs/demo.mp4) (6s, shows the full approve flow end-to-end)
 
 ## Hardware requirements
 
