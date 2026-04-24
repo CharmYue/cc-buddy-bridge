@@ -19,7 +19,9 @@ This bridge fills that gap: a `PreToolUse` hook talks to a long-running bridge d
 
 *Claude Code CLI requests a Bash tool call → stick lights up → press M5 to allow or side button to deny. The decision flows back to the CLI via `permissionDecision`.*
 
-> 📹 [Demo video](docs/demo.mp4) (6s, shows the full approve flow end-to-end)
+https://github.com/user-attachments/assets/1288c44b-e0c5-4737-b48b-8187b1731c2f
+
+> 📹 End-to-end demo — Claude Code CLI → stick lights up → press M5 to approve → command executes.
 
 ## Hardware requirements
 
