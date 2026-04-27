@@ -27,6 +27,11 @@ HEARTBEAT_INTERVAL = 3.0
 # bridge answers first; otherwise CC kills the hook and we never emit a
 # decision — the stick would then approve into a request that's already dead.
 PERMISSION_TIMEOUT = 110.0
+# After this many consecutive heartbeat failures the BLE link is assumed dead
+# (stick out of power / out of range / bluetooth wedged). bleak's BleakClient
+# can stay "connected" while every write raises — KeepAlive in launchd only
+# helps if the process actually exits, so we self-exit and let launchd respawn.
+HEARTBEAT_FAIL_LIMIT = 5
 
 
 def _log(msg: str) -> None:
@@ -114,11 +119,23 @@ class Bridge:
         await self.send_line(self.current_snapshot())
 
     async def heartbeat_loop(self) -> None:
+        consecutive_failures = 0
         while True:
             try:
                 await self.push_snapshot()
+                consecutive_failures = 0
             except Exception as e:
-                _log(f"[heartbeat] write failed: {e}")
+                consecutive_failures += 1
+                _log(
+                    f"[heartbeat] write failed "
+                    f"({consecutive_failures}/{HEARTBEAT_FAIL_LIMIT}): {e}"
+                )
+                if consecutive_failures >= HEARTBEAT_FAIL_LIMIT:
+                    # os._exit bypasses asyncio cleanup, which deadlocks on a
+                    # wedged BleakClient — by the time we get here, that client
+                    # is already useless.
+                    _log("[heartbeat] BLE link dead — exiting for launchd respawn")
+                    os._exit(1)
             await asyncio.sleep(HEARTBEAT_INTERVAL)
 
     async def tx_dispatcher(self) -> None:
