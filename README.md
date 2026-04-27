@@ -7,7 +7,7 @@ official `claude-desktop-buddy` firmware.
 
 Anthropic's official [claude-desktop-buddy](https://github.com/anthropics/claude-desktop-buddy) BLE protocol is exposed by the Claude **Desktop app** only — there's no hook into the Claude Code CLI. If you own the hardware but live in the terminal, the stick can't see your sessions.
 
-This bridge fills that gap: a `PreToolUse` hook talks to a long-running bridge daemon over a UNIX socket, and the bridge speaks the official buddy BLE protocol to the stick. Tool calls in Claude Code CLI light up the stick; you approve (M5 button) or deny (side button) with a physical press. The decision is returned to Claude Code via `permissionDecision` / `permissionDecisionReason`.
+This bridge fills that gap: a `PermissionRequest` hook talks to a long-running bridge daemon over a UNIX socket, and the bridge speaks the official buddy BLE protocol to the stick. When CC is about to ask you to approve a Bash call, the stick lights up; you approve (M5 button) or deny (side button) with a physical press. The decision is returned to Claude Code via the standard hook decision protocol. Calls that CC would auto-allow (allow-list rules, plan mode) bypass the stick entirely — buddy only fires when you'd otherwise be blocked at the keyboard.
 
 ## Demo
 
@@ -38,13 +38,14 @@ https://github.com/user-attachments/assets/1288c44b-e0c5-4737-b48b-8187b1731c2f
    `uv run probe.py` to discover it).
 4. Start the bridge: `uv run bridge.py` — it connects to the stick and listens
    on `/tmp/cc-buddy.sock`.
-5. Add this to your project or user `settings.json` so Claude Code invokes
-   `hook.py` on each Bash call (adjust the absolute path):
+5. Add this to your user `~/.claude/settings.json` (global — applies to every
+   CC session regardless of working directory) so Claude Code invokes `hook.py`
+   when it's about to prompt you for permission. Adjust the absolute path:
 
    ```json
    {
      "hooks": {
-       "PreToolUse": [
+       "PermissionRequest": [
          {
            "matcher": "Bash",
            "hooks": [
@@ -60,9 +61,10 @@ https://github.com/user-attachments/assets/1288c44b-e0c5-4737-b48b-8187b1731c2f
    }
    ```
 
-Trigger any Bash tool call in Claude Code. The stick lights up with the
-command; M5 approves, side button denies. If the bridge isn't running the hook
-fails open and CC falls back to its normal permission flow.
+Trigger a Bash tool call CC would normally ask you about. The stick lights up;
+M5 approves, side button denies. Calls CC auto-allows (matched allow-list
+rules, plan mode policies) never reach the stick. If the bridge isn't running
+the hook fails open and CC shows its usual permission dialog.
 
 ## Known limitations
 

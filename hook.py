@@ -26,16 +26,27 @@ def make_hint(tool_input) -> str:
 
 
 def fail_open() -> None:
-    # exit 0 with no stdout → Claude Code uses its default permission flow
+    # exit 0 with no stdout → CC shows the user the permission dialog as usual
     sys.exit(0)
 
 
-def emit_decision(decision: str, reason: str) -> None:
+def emit_allow() -> None:
     out = {
         "hookSpecificOutput": {
-            "hookEventName": "PreToolUse",
-            "permissionDecision": decision,
-            "permissionDecisionReason": reason,
+            "hookEventName": "PermissionRequest",
+            "decision": {"behavior": "allow"},
+        }
+    }
+    sys.stdout.write(json.dumps(out))
+    sys.stdout.flush()
+    sys.exit(0)
+
+
+def emit_deny(message: str) -> None:
+    out = {
+        "hookSpecificOutput": {
+            "hookEventName": "PermissionRequest",
+            "decision": {"behavior": "deny", "message": message},
         }
     }
     sys.stdout.write(json.dumps(out))
@@ -98,11 +109,12 @@ def main() -> None:
     decision = ask_bridge(payload)
 
     if decision == "once":
-        emit_decision("allow", "approved via Claude Stick")
+        emit_allow()
     elif decision == "deny":
-        emit_decision("deny", "denied via Claude Stick")
+        emit_deny("denied via Claude Stick")
     else:
-        # "timeout", "error", None, or anything unexpected → fail-open
+        # "timeout", "error", None, or anything unexpected → fall through to
+        # CC's normal permission dialog
         fail_open()
 
 
