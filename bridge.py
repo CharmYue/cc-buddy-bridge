@@ -179,11 +179,37 @@ class Bridge:
                 await self.push_snapshot()
             except Exception as e:
                 _log(f"[sock] snapshot push failed: {e}")
-            try:
-                decision = await asyncio.wait_for(fut, timeout=PERMISSION_TIMEOUT)
-            except asyncio.TimeoutError:
-                decision = "timeout"
-                _log(f"[sock] id={rid} timed out")
+
+            # Race the stick decision against the hook caller's socket.
+            # If the hook process exits early (CC's own dialog took the
+            # decision, user hit Esc, hook killed) the socket EOFs and we
+            # clear the stick immediately instead of leaving it lit until
+            # PERMISSION_TIMEOUT.
+            decision_task = asyncio.create_task(
+                asyncio.wait_for(fut, timeout=PERMISSION_TIMEOUT),
+                name=f"decision:{rid}",
+            )
+            eof_task = asyncio.create_task(reader.read(1), name=f"eof:{rid}")
+            done, _pending = await asyncio.wait(
+                {decision_task, eof_task},
+                return_when=asyncio.FIRST_COMPLETED,
+            )
+
+            client_gone = False
+            if decision_task in done:
+                eof_task.cancel()
+                try:
+                    decision = decision_task.result()
+                except asyncio.TimeoutError:
+                    decision = "timeout"
+                    _log(f"[sock] id={rid} timed out")
+            else:
+                # eof_task finished first — hook caller is gone
+                client_gone = True
+                decision = "abandoned"
+                decision_task.cancel()
+                _log(f"[sock] id={rid} hook caller went away — clearing stick")
+
             self.pending = None
             try:
                 await self.push_snapshot()
@@ -191,12 +217,16 @@ class Bridge:
                 _log(f"[sock] idle snapshot push failed: {e}")
 
         _log(f"[sock] id={rid} → decision={decision}")
+        if not client_gone:
+            try:
+                writer.write((json.dumps({"decision": decision}) + "\n").encode("utf-8"))
+                await writer.drain()
+            except Exception as e:
+                _log(f"[sock] write back failed: {e}")
         try:
-            writer.write((json.dumps({"decision": decision}) + "\n").encode("utf-8"))
-            await writer.drain()
-        except Exception as e:
-            _log(f"[sock] write back failed: {e}")
-        writer.close()
+            writer.close()
+        except Exception:
+            pass
 
 
 async def run() -> None:
